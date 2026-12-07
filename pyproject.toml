@@ -19,12 +19,16 @@ dependencies = [
     "numpy>=2.0,<2.4",
     "pytz>=2023.3",
     "scipy>=1.10,<2",
-    "bldg-energy-upgrade-pilots>=0.1,<1",
+    "bldg-energy-upgrade-pilots @ git+https://github.com/sear-labs/bldg-energy-upgrade-pilots@v0.2.0",
 ]
 keywords = ["measurement and verification", "weatherization", "OpenEEmeter", "CalTRACK", "ASHRAE Guideline 14"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8,<10", "ruff>=0.5,<1"]
+
+[project.urls]
+Repository = "https://github.com/sear-labs/bldg-energy-savings-verify"
+Changelog = "https://github.com/sear-labs/bldg-energy-savings-verify/blob/main/CHANGELOG.md"
 
 [tool.setuptools.packages.find]
 where = ["src"]

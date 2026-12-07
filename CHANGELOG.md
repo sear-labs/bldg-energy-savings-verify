@@ -17,6 +17,8 @@ Changed
 - The report no longer states that all savings are measured: it prints the program's quality label, a Data
   column per home, and flags homes resting on estimated, simulated or unlabelled readings.
 - `synth.simulate_home` labels its output simulated.
+- `bldg-energy-upgrade-pilots` is installed from its GitHub tag (`v0.2.0`), so a plain `pip install` works
+  without a local clone.
 
 ## 0.3.0 - 2026-12-07
 

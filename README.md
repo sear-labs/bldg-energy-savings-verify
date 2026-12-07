@@ -19,9 +19,10 @@ home at once (a rate change, an unusual season, people home more), a baseline fi
 attributes it to the retrofit. Comparison homes, measured over the same months without a retrofit,
 see the same change. The difference between the two groups is the saving.
 
-The test suite plants this case on purpose: simulated homes with a true 12% saving and a 6% rise in
-everyone's use partway through. Every baseline passes its fit tests; the baseline-only answer is about
-8%; the comparison-group answer is 13% (95% CI 12% to 14%), and the report flags the disagreement.
+The example plants this case on purpose: 15 simulated homes per arm with a true 10% saving and a 6% rise
+in everyone's use partway through. Every baseline passes its fit tests; the baseline-only answer is 5.7%;
+the comparison-group answer is 10.9% (95% CI 9.9% to 11.8%), and the report flags the disagreement. The
+test suite checks the same case (with a 12% saving).
 See `examples/example_report.md`, written by `examples/make_example.py`.
 
 ## Install
@@ -30,8 +31,12 @@ See `examples/example_report.md`, written by `examples/make_example.py`.
 pip install -e ".[dev]"
 ```
 
-Python 3.10–3.13. Depends on `bldg-energy-upgrade-pilots` (the pilot design kit, for the data spec). Until it
-is published, install it from a local clone first: `pip install -e ../bldg-energy-upgrade-pilots`.
+Python 3.10–3.13. Depends on `bldg-energy-upgrade-pilots` (the pilot design kit, for the data spec), which pip
+installs from its GitHub release tag. To use the engine without a clone:
+
+```bash
+pip install "bldg-energy-savings-verify @ git+https://github.com/sear-labs/bldg-energy-savings-verify@v0.4.0"
+```
 
 OpenEEmeter 4.1.1 is pinned with three workarounds, each recorded in `pyproject.toml`: it needs
 `pandas<3` and `numpy<2.4`, and it imports `pytz` without declaring it.

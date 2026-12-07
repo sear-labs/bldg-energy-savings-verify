@@ -1,14 +1,22 @@
 """Data quality travels with the result: estimated or simulated readings are counted and labelled, never called measured.
 Also the off-by-default heating fuels delivered to a tank (propane, heating oil) for users outside Texas."""
 import csv
+from itertools import pairwise
 
 import numpy as np
 import pandas as pd
 import pytest
 from bldg_energy_upgrade_pilots.dataspec import ENERGY_COLS, ROSTER_FIELDS
 
-from bldg_energy_savings_verify import (bill_savings, bills_from_daily, home_savings, kwh_equivalent_factor,
-                                        program_savings, render_report, total_energy_savings)
+from bldg_energy_savings_verify import (
+    bill_savings,
+    bills_from_daily,
+    home_savings,
+    kwh_equivalent_factor,
+    program_savings,
+    render_report,
+    total_energy_savings,
+)
 from bldg_energy_savings_verify.__main__ import main
 from bldg_energy_savings_verify.io import load_pilot, load_pilot_bills
 from bldg_energy_savings_verify.synth import dallas_weather, simulate_home
@@ -58,7 +66,7 @@ def test_bills_carry_quality():
 
 
 def test_total_and_program_take_the_weakest_label():
-    w, good = _labelled(0.0, seed=4)
+    _, good = _labelled(0.0, seed=4)
     _, weak = _labelled(0.10, seed=5)
     a = home_savings(good, *INSTALL, method="degree_day", home_id="A")
     b = home_savings(weak, *INSTALL, method="degree_day", home_id="B")
@@ -131,7 +139,7 @@ def test_tank_heating_fuel_is_one_option(tmp_path):
     oil = simulate_home(w, *INSTALL, saving=0.15, base_kwh=0.2, cooling_slope=0.0, heating_slope=0.12, th=60, seed=8)
     reads = pd.date_range("2023-01-10", "2025-12-01", freq="45D")
     rows, seq = [], 0
-    for i, (s, e) in enumerate(zip(reads[:-1], reads[1:])):
+    for s, e in pairwise(reads):
         chunk = oil.loc[s: e - pd.Timedelta(days=1), "observed"]
         if chunk.notna().all():
             seq += 1

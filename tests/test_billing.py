@@ -1,5 +1,6 @@
 """Billing-period baselines: monthly utility bills, alone or joined to smart-meter data, graded on known truth."""
 import csv
+from itertools import pairwise
 
 import numpy as np
 import pandas as pd
@@ -22,7 +23,7 @@ def _bills(daily: pd.DataFrame, start, end, seed=0) -> pd.DataFrame:
     while reads[-1] < pd.Timestamp(end):
         reads.append(reads[-1] + pd.Timedelta(days=int(rng.integers(27, 35))))
     rows = []
-    for s, e in zip(reads[:-1], reads[1:]):
+    for s, e in pairwise(reads):
         chunk = daily.loc[s: e - pd.Timedelta(days=1), "observed"]
         if e <= pd.Timestamp(end) and chunk.notna().all():
             rows.append({"start": s, "end": e, "kwh": float(chunk.sum())})

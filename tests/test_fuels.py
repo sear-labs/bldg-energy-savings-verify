@@ -1,13 +1,20 @@
 """Gas and total energy: gas bills or daily gas reads in their own units, and electricity plus gas in kWh-equivalent."""
 import csv
+from itertools import pairwise
 
 import numpy as np
 import pandas as pd
 import pytest
 from bldg_energy_upgrade_pilots.dataspec import ENERGY_COLS, ROSTER_FIELDS
 
-from bldg_energy_savings_verify import (bill_savings, bills_from_daily, home_savings, kwh_equivalent_factor,
-                                        load_defaults, total_energy_savings)
+from bldg_energy_savings_verify import (
+    bill_savings,
+    bills_from_daily,
+    home_savings,
+    kwh_equivalent_factor,
+    load_defaults,
+    total_energy_savings,
+)
 from bldg_energy_savings_verify.__main__ import main
 from bldg_energy_savings_verify.io import load_pilot, load_pilot_bills
 from bldg_energy_savings_verify.synth import dallas_weather, simulate_home
@@ -28,7 +35,7 @@ def _bills(daily, start, end, seed=0):
     while reads[-1] < pd.Timestamp(end):
         reads.append(reads[-1] + pd.Timedelta(days=int(rng.integers(27, 35))))
     rows = []
-    for s, e in zip(reads[:-1], reads[1:]):
+    for s, e in pairwise(reads):
         chunk = daily.loc[s: e - pd.Timedelta(days=1), "observed"]
         if e <= pd.Timestamp(end) and chunk.notna().all():
             rows.append({"start": s, "end": e, "use": float(chunk.sum())})

@@ -21,9 +21,8 @@ OpenEEmeter; electricity, gas or total energy, from daily reads or monthly bills
 - Syncing folder: no; `dev\repo\projects\`, outside OneDrive.
 - Writers: one machine (IE-132612).
 
-**Remote: none yet.** Name approved by Jones 2026-12-07 (relayed by the TES chat; was `retrofit-mv`). Public
-names freeze once pushed. Creating the `sear-labs` remote and choosing public or private still need
-Jones's own word. When created: description "Measured, weather-normalized savings against comparison sites"; topics building, energy-efficiency, measurement-and-verification, evaluation, pilot-design, weather-normalization, openeemeter, ashrae-guideline-14.
+**Remote: `sear-labs/bldg-energy-savings-verify`, public** (Jones, 2026-12-07: "are these ready to be public? ... if so lets do it"). Name approved by Jones 2026-12-07 (relayed by the TES chat; was `retrofit-mv`).
+The name is now frozen. GitHub description "Measured, weather-normalized savings against comparison sites"; topics building, energy-efficiency, measurement-and-verification, evaluation, pilot-design, weather-normalization, openeemeter, ashrae-guideline-14.
 
 **Depends on bldg-energy-upgrade-pilots** (data spec). Until that has a remote, CI cannot install it; the
 workflow is in place but will fail until both repos exist on sear-labs.
