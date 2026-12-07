@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "retrofit-mv"
+type: software
+version: 0.1.0
+date-released: 2026-12-07
+authors:
+  - family-names: Jones
+    given-names: Erick C.
+    name-suffix: Jr.
+    affiliation: "University of Texas at Arlington"
+    orcid: "https://orcid.org/0000-0003-0559-4699"
+license: MIT
+keywords:
+  - weatherization
+  - retrofit
+  - measurement and verification
+  - ASHRAE Guideline 14
+  - OpenEEmeter

@@ -1,0 +1,22 @@
+{
+  "_about": "Defaults for a measurement and verification run. Every value here is a program choice, not a law of nature: set them in the evaluation plan and record them in the report.",
+  "baseline_days": 365,
+  "reporting_days": 365,
+  "min_baseline_days": 270,
+  "min_reporting_days": 270,
+  "cvrmse_max": 0.25,
+  "nmbe_max": 0.005,
+  "fsu_max": 0.5,
+  "fsu_confidence": 0.68,
+  "fsu_coefficient": 1.26,
+  "winter_months": [12, 1, 2],
+  "summer_months": [6, 7, 8],
+  "balance_points_f": [50, 55, 60, 65, 70, 75],
+  "did_disagreement_pct": 3.0,
+  "_notes": {
+    "fsu": "Fractional savings uncertainty per ASHRAE Guideline 14 (whole-building approach): FSU = coef * t * CV(RMSE) * sqrt((n/n') * (1 + 2/n) * (1/m)) / F, with n' = n(1-rho)/(1+rho) for lag-1 autocorrelation rho of the baseline residuals. Guideline 14's whole-building criterion is FSU below 50% at 68% confidence. The 1.26 coefficient is Guideline 14's approximation; it was derived for monthly data and is applied here to daily data as a documented approximation.",
+    "cvrmse_max": "A program threshold for the baseline fit on daily data. OpenEEmeter's own daily default is 1.0 (100%), which disqualifies almost nothing; 0.25 is stricter. Set per program.",
+    "nmbe_max": "Absolute normalized mean bias error of the baseline fit, computed with the model's parameter count.",
+    "did_disagreement_pct": "If the comparison-group (difference-in-differences) result differs from the baseline-only result by more than this many percentage points, the report flags a possible non-routine event."
+  }
+}

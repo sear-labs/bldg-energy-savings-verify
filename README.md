@@ -1,0 +1,86 @@
+# retrofit-mv
+
+Measure what a home energy retrofit actually saved: weather-normalized savings per home, with a
+comparison group when there is one, and an honest statement of the uncertainty.
+
+It follows IPMVP Option C (whole-home meter) and reports the fit statistics and fractional savings
+uncertainty of ASHRAE Guideline 14. The baseline model is OpenEEmeter's daily CalTRACK model, with a
+transparent degree-day regression as the cross-check.
+
+## Why the comparison group matters
+
+A baseline can pass every fit test and still give the wrong answer. If something changes for every
+home at once (a rate change, an unusual season, people home more), a baseline fitted to last year
+attributes it to the retrofit. Comparison homes, measured over the same months without a retrofit,
+see the same change. The difference between the two groups is the saving.
+
+The test suite plants this case on purpose: simulated homes with a true 12% saving and a 6% rise in
+everyone's use partway through. Every baseline passes its fit tests; the baseline-only answer is about
+8%; the comparison-group answer is 13% (95% CI 12% to 14%), and the report flags the disagreement.
+See `examples/example_report.md`, written by `examples/make_example.py`.
+
+## Install
+
+```bash
+pip install -e ".[dev]"
+```
+
+Python 3.10–3.13. Depends on `retrofit-evaldesign` (the pilot design kit, for the data spec). Until it
+is published, install it from a local clone first: `pip install -e ../retrofit-evaldesign`.
+
+OpenEEmeter 4.1.1 is pinned with three workarounds, each recorded in `pyproject.toml`: it needs
+`pandas<3` and `numpy<2.4`, and it imports `pytz` without declaring it.
+
+## Use
+
+```bash
+python -m retrofit_mv run roster.csv readings.csv --program "Example pilot" --price 0.22 --out report.md
+python -m retrofit_mv run roster.csv readings.csv --method degree_day      # the transparent cross-check
+```
+
+- **roster.csv:** one row per home (pseudonymous id, treatment or comparison, install dates, weather
+  station, ...). The columns are defined and checked by `retrofit-evaldesign`.
+- **readings.csv:** meter and weather readings in the SEAR Lab RAID ledger format (one value per row,
+  each labelled measured, estimated or simulated).
+- **Output:** a Markdown report. Nothing else is written.
+
+From Python:
+
+```python
+from retrofit_mv import home_savings, program_savings, render_report
+
+r = home_savings(daily_df, "2024-08-01", "2024-08-15", home_id="H01")   # columns: observed (kWh), temperature (F)
+r.savings_pct, r.winter_savings_pct, r.summer_savings_pct, r.cvrmse, r.fsu
+```
+
+## What it reports
+
+Per home: savings in kWh and percent, winter and summer separately (savings and comfort rebound move
+in opposite directions), CV(RMSE), NMBE, fractional savings uncertainty with an autocorrelation
+correction, and flags (short data, a poor fit, an OpenEEmeter disqualification).
+
+Across homes: median, range and mean with a confidence interval; the comparison-group result; total
+savings; excluded homes and why; and a flag when the pilot is too small or too noisy to tell the
+saving from zero.
+
+Thresholds (CV(RMSE), NMBE, FSU, seasons) live in `src/retrofit_mv/data/defaults.json`. They are
+program choices; the report prints the ones it used.
+
+## Data
+
+**No household data is in this repository.** Tests and examples use simulated homes
+(`retrofit_mv.synth`). Real pilot data stays with the program and the evaluator under the study's
+data agreement and IRB protocol.
+
+## Tests
+
+```bash
+pytest
+```
+
+The known-truth tests plant savings in simulated homes and require the engine to recover them, with
+both baseline methods, and require the comparison group to catch a non-routine event.
+
+## Licence
+
+MIT (`LICENSE`). OpenEEmeter is Apache 2.0.

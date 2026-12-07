@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=68,<81"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "retrofit-mv"
+version = "0.1.0"
+description = "Measurement and verification for home energy retrofits: weather-normalized savings with comparison groups (IPMVP Option C, ASHRAE Guideline 14), built on OpenEEmeter"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10,<3.14"
+authors = [{ name = "Erick C. Jones Jr.", email = "erick.jones@uta.edu" }]
+dependencies = [
+    # eemeter 4.1.1 needs pandas < 3 (Day offset vs Timedelta comparison), numpy < 2.4
+    # (complex eig output breaks its ellipse test), and pytz, which it imports but does not declare.
+    "eemeter==4.1.1",
+    "pandas>=2.1,<3",
+    "numpy>=2.0,<2.4",
+    "pytz>=2023.3",
+    "scipy>=1.10,<2",
+    "retrofit-evaldesign>=0.1,<1",
+]
+keywords = ["measurement and verification", "weatherization", "OpenEEmeter", "CalTRACK", "ASHRAE Guideline 14"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<10", "ruff>=0.5,<1"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+retrofit_mv = ["data/*.json"]
+
+[tool.ruff]
+line-length = 130
+extend-exclude = ["notebooks"]
+
+[tool.pytest.ini_options]
+filterwarnings = ["ignore::DeprecationWarning", "ignore::FutureWarning", "ignore::UserWarning"]
