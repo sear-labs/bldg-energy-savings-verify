@@ -14,11 +14,18 @@ def _f(x, fmt="{:.1f}"):
 def render_report(program: str, homes: list[HomeResult], res: ProgramResult, *, method: str,
                   settings: dict | None = None, price_per_kwh: float | None = None) -> str:
     s = load_defaults() | (settings or {})
+    if method == "billing":
+        how = ("billing-period baseline (utility bills, plus meter data aggregated to calendar months where no bill "
+               "covers them), use per day regressed on period-average heating and cooling degree-days")
+        cv_max = s["billing_cvrmse_max"]
+    else:
+        how = f"daily baseline regressed on outdoor temperature ({'OpenEEmeter CalTRACK' if method == 'caltrack' else 'degree-day OLS'})"
+        cv_max = s["cvrmse_max"]
     lines = [f"# Measurement and verification: {program}", "",
-             (f"**Method:** daily baseline regressed on outdoor temperature ({'OpenEEmeter CalTRACK' if method == 'caltrack' else 'degree-day OLS'}), "
+             (f"**Method:** {how}, "
              f"{s['baseline_days']} days before installation, projected onto {s['reporting_days']} days after it "
-             "(IPMVP Option C, whole-home meter). Fit statistics and fractional savings uncertainty follow ASHRAE Guideline 14. "
-             f"Thresholds used: CV(RMSE) ≤ {s['cvrmse_max']:.0%}, |NMBE| ≤ {s['nmbe_max']:.1%}, "
+             "(IPMVP Option C, whole-building meter). Fit statistics and fractional savings uncertainty follow ASHRAE Guideline 14. "
+             f"Thresholds used: CV(RMSE) ≤ {cv_max:.0%}, |NMBE| ≤ {s['nmbe_max']:.1%}, "
              f"FSU ≤ {s['fsu_max']:.0%} at {s['fsu_confidence']:.0%} confidence."), "",
              "## Result", "",
              f"- **Treated homes:** {res.n_treat}" + (f"; **comparison homes:** {res.n_comp}" if res.n_comp else "; no comparison group"),

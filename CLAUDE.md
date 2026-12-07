@@ -32,7 +32,9 @@ workflow is in place but will fail until both repos exist on sear-labs.
 model is exported at `eemeter.eemeter`, not the top-level `eemeter`. Its daily CV(RMSE) disqualification
 threshold defaults to 1.0; this package applies its own thresholds from `data/defaults.json`.
 
-**Known limits (v0.1):** daily data only (no billing-period model yet); the FSU coefficient 1.26 is
-Guideline 14's monthly approximation applied to daily data; the CalTRACK parameter count used for
+**Known limits (v0.2):** the billing method needs at least 6 baseline billing periods and judges them
+against Guideline 14's monthly bar; the daily methods do not yet flag extrapolation beyond the baseline's
+temperature range (the billing method does); the FSU coefficient 1.26 is Guideline 14's monthly
+approximation, applied to daily data as well; the CalTRACK parameter count used for
 CV(RMSE) degrees of freedom is a best-effort read of eemeter internals; comparison-group inference is a
 Welch t on per-home percent savings (no matching or clustering yet).

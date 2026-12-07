@@ -3,7 +3,7 @@ message: "If you use this software, please cite it as below."
 title: "bldg-energy-savings-verify"
 type: software
 abstract: "Measured, weather-normalized savings against comparison sites."
-version: 0.1.0
+version: 0.2.0
 date-released: 2026-12-07
 authors:
   - family-names: Jones
