@@ -10,7 +10,7 @@ Two methods, behind one interface:
   every coefficient is reportable, and it is the cross-check on the first.
 
 Both take a daily DataFrame indexed by local date with columns ``observed``
-(kWh) and ``temperature`` (degrees F) and return predictions for any period.
+(energy per day: kWh, or ccf for gas) and ``temperature`` (degrees F) and return predictions for any period.
 """
 from __future__ import annotations
 
@@ -31,6 +31,7 @@ class Baseline:
     params: dict = field(default_factory=dict)
     fitted_index: pd.DatetimeIndex | None = None
     _model: object = None
+    is_electricity: bool = True
 
     def predict(self, df: pd.DataFrame) -> pd.Series:
         if self.method == "degree_day":
@@ -38,7 +39,7 @@ class Baseline:
             x = _design(df["temperature"].to_numpy(float), p["tc"], p["th"], p["use_c"], p["use_h"])
             return pd.Series(x @ np.array(p["coef"]), index=df.index, name="predicted")
         from eemeter.eemeter import DailyReportingData
-        rd = DailyReportingData(_tz(df[["temperature"]].assign(observed=np.nan)), is_electricity_data=True)
+        rd = DailyReportingData(_tz(df[["temperature"]].assign(observed=np.nan)), is_electricity_data=self.is_electricity)
         out = self._model.predict(rd, ignore_disqualification=True)
         pred = out["predicted"]
         pred.index = pred.index.tz_localize(None).normalize() if pred.index.tz is not None else pred.index
@@ -88,18 +89,19 @@ def fit_degree_day(df: pd.DataFrame, balance_points=(50, 55, 60, 65, 70, 75)) ->
     return Baseline("degree_day", n_params=k, params=params, fitted_index=d.index)
 
 
-def fit_caltrack(df: pd.DataFrame) -> Baseline:
+def fit_caltrack(df: pd.DataFrame, is_electricity: bool = True) -> Baseline:
     """OpenEEmeter daily CalTRACK model. Disqualifications are recorded, not raised, so the report can show them."""
     from eemeter.eemeter import DailyBaselineData, DailyModel
     d = _tz(df[["observed", "temperature"]])
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        bd = DailyBaselineData(d, is_electricity_data=True)
+        bd = DailyBaselineData(d, is_electricity_data=is_electricity)
         model = DailyModel().fit(bd, ignore_disqualification=True)
     n_params = max(2, len([v for v in np.ravel(_coef_values(model)) if v != 0]))
     params = {"disqualification": [w.qualified_name for w in bd.disqualification],
               "warnings": [w.qualified_name for w in bd.warnings]}
-    return Baseline("caltrack", n_params=n_params, params=params, fitted_index=df.index, _model=model)
+    return Baseline("caltrack", n_params=n_params, params=params, fitted_index=df.index, _model=model,
+                    is_electricity=is_electricity)
 
 
 def _coef_values(model) -> list:
@@ -115,9 +117,10 @@ def _coef_values(model) -> list:
         return [1, 1]
 
 
-def fit_baseline(df: pd.DataFrame, method: str = "caltrack", **kw) -> Baseline:
+def fit_baseline(df: pd.DataFrame, method: str = "caltrack", *, is_electricity: bool = True, **kw) -> Baseline:
+    """``is_electricity=False`` for gas (OpenEEmeter treats the two differently; the degree-day model does not)."""
     if method == "caltrack":
-        return fit_caltrack(df)
+        return fit_caltrack(df, is_electricity)
     if method == "degree_day":
         return fit_degree_day(df, **kw)
     raise ValueError(f"method must be one of {METHODS}, got {method!r}")

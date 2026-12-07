@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bldg-energy-savings-verify"
-version = "0.2.0"
+version = "0.3.0"
 description = "Measured, weather-normalized savings against comparison sites (IPMVP Option C, ASHRAE Guideline 14), built on OpenEEmeter"
 readme = "README.md"
 license = "MIT"

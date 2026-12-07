@@ -18,6 +18,9 @@ def load_defaults() -> dict:
 
 @dataclass
 class HomeResult:
+    """One home's result. ``predicted_kwh``, ``observed_kwh`` and ``savings_kwh`` are in ``unit``
+    (kWh for electricity; ccf or therm for gas; kWh-eq for total energy): the names predate gas support."""
+
     home_id: str
     arm: str
     method: str
@@ -36,6 +39,8 @@ class HomeResult:
     passes_fit: bool
     passes_fsu: bool
     flags: list = field(default_factory=list)
+    unit: str = "kWh"
+    season_totals: dict = field(default_factory=dict)   # {"winter": [predicted, observed], "summer": [...]}
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -46,16 +51,24 @@ def _pct(pred: pd.Series, obs: pd.Series) -> float:
     return 100 * (p - float(obs.sum())) / p if p else float("nan")
 
 
-def home_savings(daily: pd.DataFrame, install_start, install_end, *, home_id: str = "home", arm: str = "treatment",
-                 method: str = "caltrack", settings: dict | None = None) -> HomeResult:
-    """Savings for one home.
+DEFAULT_UNIT = {"electricity": "kWh", "gas": "ccf"}
 
-    ``daily`` is indexed by local date with ``observed`` (kWh) and ``temperature`` (F). The baseline is
+
+def home_savings(daily: pd.DataFrame, install_start, install_end, *, home_id: str = "home", arm: str = "treatment",
+                 method: str = "caltrack", settings: dict | None = None, fuel: str = "electricity",
+                 unit: str | None = None) -> HomeResult:
+    """Savings for one home from daily data.
+
+    ``daily`` is indexed by local date with ``observed`` (energy per day, in ``unit``) and ``temperature``
+    (F). ``fuel`` is ``electricity`` or ``gas``; ``unit`` defaults to kWh or ccf. The baseline is
     the ``baseline_days`` before ``install_start``; the reporting period the ``reporting_days`` after
     ``install_end``. Days during installation are excluded. For a comparison home, pass the program's
     install dates: its "savings" then measure what changed without a retrofit.
     """
     s = load_defaults() | (settings or {})
+    if fuel not in DEFAULT_UNIT:
+        raise ValueError(f"fuel must be one of {tuple(DEFAULT_UNIT)}, got {fuel!r}")
+    unit = unit or daily.attrs.get("unit") or DEFAULT_UNIT[fuel]
     install_start, install_end = pd.Timestamp(install_start), pd.Timestamp(install_end)
     daily = daily.sort_index()
     base = daily.loc[install_start - pd.Timedelta(days=s["baseline_days"]): install_start - pd.Timedelta(days=1)]
@@ -70,7 +83,8 @@ def home_savings(daily: pd.DataFrame, install_start, install_end, *, home_id: st
     if len(base) < 30 or len(rep) < 30:
         raise ValueError(f"{home_id}: too little data to fit (baseline {len(base)} days, reporting {len(rep)} days)")
 
-    model = fit_baseline(base, method=method, **({"balance_points": s["balance_points_f"]} if method == "degree_day" else {}))
+    model = fit_baseline(base, method=method, is_electricity=fuel == "electricity",
+                         **({"balance_points": s["balance_points_f"]} if method == "degree_day" else {}))
     fit_pred = model.predict(base)
     resid = base["observed"] - fit_pred
     cv, nb = cvrmse(base["observed"], fit_pred, model.n_params), nmbe(base["observed"], fit_pred, model.n_params)
@@ -92,4 +106,6 @@ def home_savings(daily: pd.DataFrame, install_start, install_end, *, home_id: st
                       savings_kwh=float(pred.sum() - obs.sum()), savings_pct=pct,
                       winter_savings_pct=_pct(pred[w], obs[w]) if w.any() else float("nan"),
                       summer_savings_pct=_pct(pred[su], obs[su]) if su.any() else float("nan"),
-                      fsu=fsu, passes_fit=passes_fit, passes_fsu=fsu <= s["fsu_max"], flags=flags)
+                      fsu=fsu, passes_fit=passes_fit, passes_fsu=fsu <= s["fsu_max"], flags=flags, unit=unit,
+                      season_totals={"winter": [float(pred[w].sum()), float(obs[w].sum())],
+                                     "summer": [float(pred[su].sum()), float(obs[su].sum())]})

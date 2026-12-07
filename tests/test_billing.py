@@ -42,7 +42,7 @@ def test_bills_from_daily_keeps_complete_months_only():
     d.loc["2024-03-10", "observed"] = np.nan
     b = bills_from_daily(d)
     assert list(b["start"].dt.strftime("%Y-%m")) == ["2024-02", "2024-04"]      # Jan partial, Mar has a gap
-    assert list(b["kwh"]) == [29.0, 30.0]
+    assert list(b["use"]) == [29.0, 30.0]
     assert (b["end"] - b["start"]).dt.days.tolist() == [29, 30]
 
 
@@ -51,7 +51,7 @@ def test_combine_bills_prefers_the_first_table():
     b = pd.DataFrame({"start": pd.to_datetime(["2024-01-01", "2024-02-04"]), "end": pd.to_datetime(["2024-02-01", "2024-03-01"]),
                       "kwh": [999.0, 280.0]})
     c = combine_bills(a, b)
-    assert list(c["kwh"]) == [300.0, 280.0]                                     # the overlapping meter month is dropped
+    assert list(c["use"]) == [300.0, 280.0]                                     # the overlapping meter month is dropped
 
 
 @pytest.mark.parametrize("saving", [0.0, 0.12, 0.25])
@@ -149,7 +149,7 @@ def test_ledger_bills_join_meter_reads(tmp_path):
     b = homes["H1"]
     got = b[b["end"] <= pd.Timestamp("2024-04-08")]
     assert len(got) == len(bills)                                               # every bill period recovered
-    assert np.allclose(got["kwh"].to_numpy(), bills["kwh"].to_numpy())
+    assert np.allclose(got["use"].to_numpy(), bills["kwh"].to_numpy())
     assert list(got["start"]) == list(bills["start"])                           # starts: notes, then the previous read
     assert (b["start"] >= pd.Timestamp("2024-05-01")).sum() >= 15               # meter months follow
     assert len(temps["H1"]) > 900

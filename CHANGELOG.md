@@ -2,6 +2,21 @@
 
 Versions follow SemVer; the public API is what `bldg_energy_savings_verify/__init__.py` exports and the command line.
 
+## 0.3.0 - 2026-12-07
+
+Added
+- Gas: `--fuel gas` and `home_savings(..., fuel="gas")` / `load_pilot(..., fuel="gas")` /
+  `load_pilot_bills(..., fuel="gas")` read `gas_ccf` or `gas_therm` readings (bills or daily reads), one
+  unit per site. Daily gas tells OpenEEmeter the meter is gas, so zero-use days are data, not gaps.
+- Total energy: `--fuel total` and `total_energy_savings` measure each fuel on its own baseline and add
+  them in kWh-equivalent (`kwh_equivalent_factor`; `gas_kwh_per_ccf` default 30.39, therm 29.3071);
+  uncertainties in quadrature; fit statistics stay per fuel. `--gas-method` (default `billing`).
+- `HomeResult.unit` and `HomeResult.season_totals`; `ProgramResult.unit`. Reports print the unit.
+
+Changed
+- Billing tables use a `use` column (`kwh` still accepted as input).
+- `program_savings` refuses results in mixed units.
+
 ## 0.2.0 - 2026-12-07
 
 Added

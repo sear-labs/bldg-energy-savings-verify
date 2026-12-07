@@ -44,27 +44,6 @@ python -m bldg_energy_savings_verify run roster.csv readings.csv --method degree
 python -m bldg_energy_savings_verify run roster.csv readings.csv --method billing         # monthly bills, with or without a smart meter
 ```
 
-### Monthly bills
-
-A smart meter is not required. Many sites have years of monthly utility bills and only a few months of
-interval data, or none. If the meter went in shortly before the work, the winter before the work is
-only in the bills, and a daily model cannot see it. `--method billing` fits the baseline on billing
-periods instead: each bill's use per day against the period's average heating and cooling
-degree-days (the PRISM / CalTRACK billing form, balance points searched every 1 F). Meter data, if
-any, is added as complete calendar months where no bill covers them, so bills before the meter and
-meter months after the work combine into one record.
-
-In the readings file, a bill is one `energy_kwh` row with `source_type` = `bill`. Its `datetime_utc` is
-the meter-read date that ends the period, best written at local noon so the local date is the read
-date. The period starts at the previous read; give the first bill `period_start=YYYY-MM-DD` in `notes`.
-
-From Python: `bill_savings(bills, temperature, install_start, install_end)`, where `bills` has columns
-`start`, `end` (the next read date, exclusive) and `kwh`. `bills_from_daily` and `combine_bills` build
-that table from meter data.
-
-Monthly fits are judged against Guideline 14's monthly bar (CV(RMSE) of 15% or less). The report flags
-reporting periods warmer or colder than anything in the baseline, because those savings are extrapolated.
-
 - **roster.csv:** one row per home (pseudonymous id, treatment or comparison, install dates, weather
   station, ...). The columns are defined and checked by `bldg-energy-upgrade-pilots`.
 - **readings.csv:** meter and weather readings in the SEAR Lab RAID ledger format (one value per row,
@@ -80,9 +59,51 @@ r = home_savings(daily_df, "2024-08-01", "2024-08-15", home_id="H01")   # column
 r.savings_pct, r.winter_savings_pct, r.summer_savings_pct, r.cvrmse, r.fsu
 ```
 
+### Monthly bills
+
+A smart meter is not required. Many sites have years of monthly utility bills and only a few months of
+interval data, or none. If the meter went in shortly before the work, the winter before the work is
+only in the bills, and a daily model cannot see it. `--method billing` fits the baseline on billing
+periods instead: each bill's use per day against the period's average heating and cooling
+degree-days (the PRISM / CalTRACK billing form, balance points searched every 1 F). Meter data, if
+any, is added as complete calendar months where no bill covers them, so bills before the meter and
+meter months after the work combine into one record.
+
+In the readings file, a bill is one `energy_kwh` row with `source_type` = `bill`. Its `datetime_utc` is
+the meter-read date that ends the period, best written at local noon so the local date is the read
+date. The period starts at the previous read; give the first bill `period_start=YYYY-MM-DD` in `notes`.
+
+From Python: `bill_savings(bills, temperature, install_start, install_end)`, where `bills` has columns
+`start`, `end` (the next read date, exclusive) and `use` (`kwh` is accepted too). `bills_from_daily` and `combine_bills` build
+that table from meter data.
+
+Monthly fits are judged against Guideline 14's monthly bar (CV(RMSE) of 15% or less). The report flags
+reporting periods warmer or colder than anything in the baseline, because those savings are extrapolated.
+
+### Gas and total energy
+
+Gas is measured the same way as electricity, in its own unit, on its own baseline.
+
+```bash
+python -m bldg_energy_savings_verify run roster.csv readings.csv --method billing --fuel gas
+python -m bldg_energy_savings_verify run roster.csv readings.csv --method caltrack --fuel total   # electricity daily, gas from bills
+```
+
+- **Gas readings:** `gas_ccf` or `gas_therm` rows, bills (`source_type` = `bill`) or daily reads. One unit
+  per site; the loader refuses a site that mixes them.
+- **Daily gas:** `home_savings(..., fuel="gas")`. This tells OpenEEmeter the meter is gas, so days of zero
+  use (summer, with no gas water heater) count as data, not as gaps that disqualify the baseline.
+- **Total energy:** `--fuel total` measures electricity (with `--method`) and gas (with `--gas-method`,
+  default `billing`) separately, then adds the predicted and metered use in kWh-equivalent
+  (`total_energy_savings`). One ccf is 30.39 kWh-equivalent by default (`gas_kwh_per_ccf`; set it from the
+  bill's heat content with `--gas-kwh-per-ccf`); a therm is exactly 29.3071. Uncertainties combine in
+  quadrature. Fit statistics stay per fuel, so the total's own CV(RMSE) is blank. A site with no gas is
+  counted on electricity alone.
+- `--price` is per unit of the fuel measured ($/kWh or $/ccf) and is not applied to total energy.
+
 ## What it reports
 
-Per home (from daily data or monthly bills): savings in kWh and percent, winter and summer separately (savings and comfort rebound move
+Per home (from daily data or monthly bills; electricity, gas or total energy): savings in the fuel's unit and percent, winter and summer separately (savings and comfort rebound move
 in opposite directions), CV(RMSE), NMBE, fractional savings uncertainty with an autocorrelation
 correction, and flags (short data, a poor fit, an OpenEEmeter disqualification).
 

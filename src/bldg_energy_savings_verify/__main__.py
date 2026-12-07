@@ -1,8 +1,10 @@
-"""Command line: ``python -m bldg_energy_savings_verify run ROSTER READINGS [--method caltrack|degree_day|billing] [--out report.md]``.
+"""Command line: ``python -m bldg_energy_savings_verify run ROSTER READINGS [--method caltrack|degree_day|billing]
+[--fuel electricity|gas|total] [--out report.md]``.
 
 Reads a pilot roster and RAID-ledger readings (see bldg-energy-upgrade-pilots's data spec), computes
 weather-normalized savings for every home, compares treated and comparison homes, and writes a
-measurement and verification report.
+measurement and verification report. ``--fuel total`` measures electricity and gas separately and adds
+them in kWh-equivalent; gas uses ``--gas-method`` (default ``billing``, since gas usually comes as bills).
 """
 from __future__ import annotations
 
@@ -11,10 +13,35 @@ import sys
 
 from .baseline import METHODS
 from .billing import bill_savings
+from .fuels import total_energy_savings
 from .io import load_pilot, load_pilot_bills
 from .program import program_savings
 from .report import render_report
 from .savings import home_savings
+
+ALL_METHODS = (*METHODS, "billing")
+
+
+def _run_fuel(a, fuel: str, method: str, settings: dict, warn: bool):
+    """Results for one fuel: {home_id: HomeResult}, in roster order."""
+    if method == "billing":
+        roster, data, temps = load_pilot_bills(a.roster, a.readings, fuel=fuel)
+    else:
+        roster, data = load_pilot(a.roster, a.readings, fuel=fuel)
+    out = {}
+    for _, h in roster.iterrows():
+        hid = h["home_id"]
+        if hid not in data:
+            if warn:
+                print(f"warning: no {fuel} readings for {hid}", file=sys.stderr)
+            continue
+        if method == "billing":
+            out[hid] = bill_savings(data[hid], temps[hid], h["install_start"], h["install_end"], home_id=hid,
+                                    arm=h["arm"], settings=settings)
+        else:
+            out[hid] = home_savings(data[hid], h["install_start"], h["install_end"], home_id=hid, arm=h["arm"],
+                                    method=method, settings=settings, fuel=fuel)
+    return roster, out
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -25,29 +52,28 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("roster")
     r.add_argument("readings")
     r.add_argument("--program", default="Pilot")
-    r.add_argument("--method", choices=(*METHODS, "billing"), default="caltrack",
+    r.add_argument("--method", choices=ALL_METHODS, default="caltrack",
                    help="billing: monthly bills (and meter data aggregated to months) instead of daily data")
+    r.add_argument("--fuel", choices=("electricity", "gas", "total"), default="electricity")
+    r.add_argument("--gas-method", choices=ALL_METHODS, default="billing", help="method for gas with --fuel total")
+    r.add_argument("--gas-kwh-per-ccf", type=float, help="heat content for total energy (default in defaults.json)")
     r.add_argument("--exclude", nargs="*", default=[], help="home ids to leave out (reported)")
-    r.add_argument("--price", type=float, help="$/kWh to value savings")
+    r.add_argument("--price", type=float, help="$ per unit of the fuel measured ($/kWh, $/ccf); not used with --fuel total")
     r.add_argument("--out", help="write the report here instead of stdout")
     a = p.parse_args(argv)
 
-    if a.method == "billing":
-        roster, data, temps = load_pilot_bills(a.roster, a.readings)
+    settings = {"gas_kwh_per_ccf": a.gas_kwh_per_ccf} if a.gas_kwh_per_ccf else {}
+    if a.fuel == "total":
+        roster, elec = _run_fuel(a, "electricity", a.method, settings, warn=True)
+        _, gas = _run_fuel(a, "gas", a.gas_method, settings, warn=False)   # homes without gas are all-electric
+        homes = [total_energy_savings([r for r in (elec.get(h), gas.get(h)) if r is not None], settings)
+                 for h in roster["home_id"] if h in elec or h in gas]
     else:
-        roster, data = load_pilot(a.roster, a.readings)
-    homes = []
-    for _, h in roster.iterrows():
-        hid = h["home_id"]
-        if hid not in data:
-            print(f"warning: no readings for {hid}", file=sys.stderr)
-            continue
-        if a.method == "billing":
-            homes.append(bill_savings(data[hid], temps[hid], h["install_start"], h["install_end"], home_id=hid, arm=h["arm"]))
-        else:
-            homes.append(home_savings(data[hid], h["install_start"], h["install_end"], home_id=hid, arm=h["arm"], method=a.method))
-    res = program_savings(homes, exclude=a.exclude)
-    text = render_report(a.program, homes, res, method=a.method, price_per_kwh=a.price)
+        _, res_by_home = _run_fuel(a, a.fuel, a.method, settings, warn=True)
+        homes = list(res_by_home.values())
+    res = program_savings(homes, exclude=a.exclude, settings=settings)
+    text = render_report(a.program, homes, res, method=a.method, price_per_kwh=a.price, fuel=a.fuel,
+                         gas_method=a.gas_method, settings=settings)
     if a.out:
         with open(a.out, "w", encoding="utf-8") as fh:
             fh.write(text)

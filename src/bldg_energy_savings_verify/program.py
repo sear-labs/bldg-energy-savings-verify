@@ -35,6 +35,7 @@ class ProgramResult:
     summer_pct: float
     excluded: list
     flags: list
+    unit: str = "kWh"          # unit of total_savings_kwh (the name predates gas support)
 
 
 def _ci(x: np.ndarray) -> tuple[tuple, float]:
@@ -54,6 +55,9 @@ def program_savings(results: list[HomeResult], *, exclude=(), settings: dict | N
     c = [r for r in kept if r.arm == "comparison"]
     if not t:
         raise ValueError("no treated homes")
+    units = {r.unit for r in kept}
+    if len(units) > 1:
+        raise ValueError(f"homes are in different units {sorted(units)}; combine one fuel at a time, or use total energy")
     tp = np.array([r.savings_pct for r in t])
     ci, p = _ci(tp)
     flags = []
@@ -81,4 +85,4 @@ def program_savings(results: list[HomeResult], *, exclude=(), settings: dict | N
         did_pct=did, did_ci95=did_ci, did_p_value=did_p,
         total_savings_kwh=float(sum(r.savings_kwh for r in t)),
         winter_pct=float(np.mean(w)) if w else float("nan"), summer_pct=float(np.mean(su)) if su else float("nan"),
-        excluded=sorted(set(exclude) & {r.home_id for r in results}), flags=flags)
+        excluded=sorted(set(exclude) & {r.home_id for r in results}), flags=flags, unit=units.pop())

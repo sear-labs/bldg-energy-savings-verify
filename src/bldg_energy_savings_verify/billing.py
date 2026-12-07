@@ -5,7 +5,8 @@ months before the work. The winter before the retrofit is then in the bills, not
 daily model cannot see it. This module fits the baseline on billing periods instead.
 
 A billing table has one row per period: ``start`` (first day, inclusive), ``end`` (the next meter-read
-date, exclusive) and ``kwh``. Periods need not be calendar months or equal in length. Smart-meter data
+date, exclusive) and ``use`` (energy in the period, in the fuel's unit: kWh, ccf or therm; a column
+named ``kwh`` is accepted too). Periods need not be calendar months or equal in length. Smart-meter data
 joins the same table through :func:`bills_from_daily` (complete calendar months) and
 :func:`combine_bills` (bills first; meter months that overlap a bill are dropped).
 
@@ -25,17 +26,19 @@ import pandas as pd
 from .metrics import cvrmse, fractional_savings_uncertainty, lag1_autocorrelation, nmbe
 from .savings import HomeResult, load_defaults
 
-COLUMNS = ("start", "end", "kwh")
+COLUMNS = ("start", "end", "use")
 
 
 def _norm(bills: pd.DataFrame) -> pd.DataFrame:
+    if "use" not in bills and "kwh" in bills:
+        bills = bills.rename(columns={"kwh": "use"})
     missing = [c for c in COLUMNS if c not in bills]
     if missing:
         raise ValueError(f"billing table needs columns {COLUMNS}; missing {missing}")
     b = bills.loc[:, list(COLUMNS)].copy()
     b["start"] = pd.to_datetime(b["start"]).dt.normalize()
     b["end"] = pd.to_datetime(b["end"]).dt.normalize()
-    b["kwh"] = b["kwh"].astype(float)
+    b["use"] = b["use"].astype(float)
     b = b.dropna().sort_values("start").reset_index(drop=True)
     if (b["end"] <= b["start"]).any():
         raise ValueError("every billing period must end after it starts (end is the next read date, exclusive)")
@@ -80,8 +83,11 @@ def bills_from_daily(daily, *, min_coverage: float = 1.0) -> pd.DataFrame:
         end = (m + 1).to_timestamp()
         days = (end - start).days
         if g.notna().sum() >= min_coverage * days and g.index.min() == start and g.index.max() == end - pd.Timedelta(days=1):
-            rows.append({"start": start, "end": end, "kwh": float(g.sum()) * days / g.notna().sum()})
-    return _norm(pd.DataFrame(rows, columns=list(COLUMNS)))
+            rows.append({"start": start, "end": end, "use": float(g.sum()) * days / g.notna().sum()})
+    out = _norm(pd.DataFrame(rows, columns=list(COLUMNS)))
+    if isinstance(daily, (pd.DataFrame, pd.Series)) and "unit" in daily.attrs:
+        out.attrs["unit"] = daily.attrs["unit"]
+    return out
 
 
 def combine_bills(*tables: pd.DataFrame) -> pd.DataFrame:
@@ -94,7 +100,13 @@ def combine_bills(*tables: pd.DataFrame) -> pd.DataFrame:
             overlap = np.array([((k["start"] < e) & (k["end"] > s)).any() for s, e in zip(b["start"], b["end"])], bool)
             b = b[~overlap]
         kept.append(b)
-    return pd.concat(kept).sort_values("start").reset_index(drop=True)
+    out = pd.concat(kept).sort_values("start").reset_index(drop=True)
+    units = {t.attrs["unit"] for t in tables if "unit" in t.attrs}
+    if len(units) > 1:
+        raise ValueError(f"cannot combine billing tables in different units: {sorted(units)}")
+    if units:
+        out.attrs["unit"] = units.pop()
+    return out
 
 
 @dataclass
@@ -123,13 +135,13 @@ class BillingBaseline:
         return self._x(bills["start"], bills["end"], temperature) @ np.array(self.coef)
 
     def predict(self, bills: pd.DataFrame, temperature: pd.Series) -> np.ndarray:
-        """Predicted kWh for each period."""
+        """Predicted use for each period, in the bills' unit."""
         return self.predict_per_day(bills, temperature) * bills["days"].to_numpy()
 
 
 def fit_billing_baseline(bills: pd.DataFrame, temperature: pd.Series, balance_points=tuple(range(45, 81))) -> BillingBaseline:
     b = _norm(bills)
-    y = (b["kwh"] / b["days"]).to_numpy()
+    y = (b["use"] / b["days"]).to_numpy()
     wts = b["days"].to_numpy(float)
     cdd = {bp: period_degree_days(temperature, b["start"], b["end"], bp, "cooling") for bp in balance_points}
     hdd = {bp: period_degree_days(temperature, b["start"], b["end"], bp, "heating") for bp in balance_points}
@@ -167,15 +179,17 @@ def _mid(b: pd.DataFrame) -> pd.Series:
 
 
 def bill_savings(bills: pd.DataFrame, temperature: pd.Series, install_start, install_end, *, home_id: str = "home",
-                 arm: str = "treatment", settings: dict | None = None) -> HomeResult:
+                 arm: str = "treatment", settings: dict | None = None, unit: str | None = None) -> HomeResult:
     """Savings for one home from billing periods (bills, meter months, or both joined with :func:`combine_bills`).
 
     Baseline: periods that end by ``install_start`` with their midpoint within ``baseline_days`` of it.
     Reporting: periods that start after ``install_end`` with their midpoint within ``reporting_days``.
     Periods overlapping the installation are left out. Seasons are assigned by each period's midpoint.
-    For a comparison home, pass the program's install dates.
+    For a comparison home, pass the program's install dates. ``unit`` (kWh, ccf, therm) labels the
+    result; it defaults to the table's ``attrs["unit"]``, else kWh. The method is the same for any fuel.
     """
     s = load_defaults() | (settings or {})
+    unit = unit or bills.attrs.get("unit") or "kWh"
     b = _norm(bills)
     ist, ien = pd.Timestamp(install_start), pd.Timestamp(install_end)
     mid = _mid(b)
@@ -193,13 +207,13 @@ def bill_savings(bills: pd.DataFrame, temperature: pd.Series, install_start, ins
     lo_bp, hi_bp = s["billing_balance_point_range_f"]
     model = fit_billing_baseline(base, temperature, tuple(range(int(lo_bp), int(hi_bp) + 1)))
     # Statistics on period totals, as Guideline 14 does for monthly bills. The day-weighted fit makes the
-    # residual kWh sum to zero, so NMBE on totals is zero up to rounding.
-    y = base["kwh"].to_numpy()
+    # residual use sums to zero, so NMBE on totals is zero up to rounding.
+    y = base["use"].to_numpy()
     fit = model.predict(base, temperature)
     cv, nb = cvrmse(y, fit, model.n_params), nmbe(y, fit, model.n_params)
     rho = lag1_autocorrelation(y / base["days"].to_numpy() - fit / base["days"].to_numpy())
     pred = model.predict(rep, temperature)
-    obs = rep["kwh"].to_numpy()
+    obs = rep["use"].to_numpy()
     tot_p, tot_o = float(pred.sum()), float(obs.sum())
     pct = 100 * (tot_p - tot_o) / tot_p if tot_p else float("nan")
     rmonth = _mid(rep).dt.month
@@ -220,4 +234,6 @@ def bill_savings(bills: pd.DataFrame, temperature: pd.Series, install_start, ins
                       reporting_days=int(rep["days"].sum()), cvrmse=cv, nmbe=nb, rho=rho, predicted_kwh=tot_p,
                       observed_kwh=tot_o, savings_kwh=tot_p - tot_o, savings_pct=pct,
                       winter_savings_pct=spct(w), summer_savings_pct=spct(su), fsu=fsu,
-                      passes_fit=passes_fit, passes_fsu=fsu <= s["fsu_max"], flags=flags)
+                      passes_fit=passes_fit, passes_fsu=fsu <= s["fsu_max"], flags=flags, unit=unit,
+                      season_totals={"winter": [float(pred[w].sum()), float(obs[w].sum())],
+                                     "summer": [float(pred[su].sum()), float(obs[su].sum())]})
