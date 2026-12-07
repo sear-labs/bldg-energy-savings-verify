@@ -12,7 +12,7 @@ from .metrics import cvrmse, fractional_savings_uncertainty, lag1_autocorrelatio
 
 
 def load_defaults() -> dict:
-    raw = json.loads(resources.files("retrofit_mv").joinpath("data/defaults.json").read_text(encoding="utf-8"))
+    raw = json.loads(resources.files("bldg_energy_savings_verify").joinpath("data/defaults.json").read_text(encoding="utf-8"))
     return {k: v for k, v in raw.items() if not k.startswith("_")}
 
 

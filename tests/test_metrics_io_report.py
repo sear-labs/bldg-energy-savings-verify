@@ -4,12 +4,12 @@ import math
 
 import numpy as np
 import pytest
-from retrofit_evaldesign.dataspec import ENERGY_COLS, ROSTER_FIELDS
+from bldg_energy_upgrade_pilots.dataspec import ENERGY_COLS, ROSTER_FIELDS
 
-from retrofit_mv import cvrmse, effective_n, fractional_savings_uncertainty, lag1_autocorrelation, nmbe
-from retrofit_mv.__main__ import main
-from retrofit_mv.io import load_pilot
-from retrofit_mv.synth import dallas_weather, simulate_home
+from bldg_energy_savings_verify import cvrmse, effective_n, fractional_savings_uncertainty, lag1_autocorrelation, nmbe
+from bldg_energy_savings_verify.__main__ import main
+from bldg_energy_savings_verify.io import load_pilot
+from bldg_energy_savings_verify.synth import dallas_weather, simulate_home
 
 
 def test_cvrmse_and_nmbe_by_hand():

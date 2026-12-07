@@ -1,7 +1,7 @@
 """Read a pilot's roster and RAID-ledger readings into one daily frame per home.
 
 Readings: long format, ``ENERGY_COLS`` from the SEAR Lab RAID ledger (see
-retrofit-evaldesign ``dataspec``). Meter rows have ``metric == "energy_kwh"``
+bldg-energy-upgrade-pilots ``dataspec``). Meter rows have ``metric == "energy_kwh"``
 and ``source_id`` = the home's id; weather rows have ``metric ==
 "outdoor_temp_f"`` and ``source_id`` = the station named in the roster's
 ``weather_station``. Readings are summed (kWh) or averaged (temperature) to
@@ -10,7 +10,7 @@ local calendar days.
 from __future__ import annotations
 
 import pandas as pd
-from retrofit_evaldesign.dataspec import ENERGY_COLS, validate_readings, validate_roster
+from bldg_energy_upgrade_pilots.dataspec import ENERGY_COLS, validate_readings, validate_roster
 
 LOCAL_TZ = "America/Chicago"
 

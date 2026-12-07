@@ -1,7 +1,8 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
-title: "retrofit-mv"
+title: "bldg-energy-savings-verify"
 type: software
+abstract: "Measured, weather-normalized savings against comparison sites."
 version: 0.1.0
 date-released: 2026-12-07
 authors:
@@ -12,8 +13,11 @@ authors:
     orcid: "https://orcid.org/0000-0003-0559-4699"
 license: MIT
 keywords:
-  - weatherization
-  - retrofit
-  - measurement and verification
-  - ASHRAE Guideline 14
-  - OpenEEmeter
+  - building
+  - energy-efficiency
+  - measurement-and-verification
+  - evaluation
+  - pilot-design
+  - weather-normalization
+  - openeemeter
+  - ashrae-guideline-14

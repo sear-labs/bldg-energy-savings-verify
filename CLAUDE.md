@@ -1,4 +1,4 @@
-# retrofit-mv conventions
+# bldg-energy-savings-verify conventions
 
 The portable standard governs this repo. Read it before working here:
   https://github.com/sear-labs/code-standard    canonical - same from any machine
@@ -15,15 +15,17 @@ OpenEEmeter. It is the basis for SEAR Lab acting as a program's third-party eval
 
 **The four axes (2026-12-07):**
 - Sensitivity: code publishable. Pilot household data is IRB-covered and NEVER enters this repo;
-  tests use `retrofit_mv.synth` only. Running the engine on real pilot data happens outside the repo,
+  tests use `bldg_energy_savings_verify.synth` only. Running the engine on real pilot data happens outside the repo,
   and only with Jones's go-ahead for that dataset.
 - Activity: actively developed, so git.
 - Syncing folder: no; `dev\repo\projects\`, outside OneDrive.
 - Writers: one machine (IE-132612).
 
-**Remote: none yet.** Name provisional, pending Jones.
+**Remote: none yet.** Name approved by Jones 2026-12-07 (relayed by the TES chat; was `retrofit-mv`). Public
+names freeze once pushed. Creating the `sear-labs` remote and choosing public or private still need
+Jones's own word. When created: description "Measured, weather-normalized savings against comparison sites"; topics building, energy-efficiency, measurement-and-verification, evaluation, pilot-design, weather-normalization, openeemeter, ashrae-guideline-14.
 
-**Depends on retrofit-evaldesign** (data spec). Until that has a remote, CI cannot install it; the
+**Depends on bldg-energy-upgrade-pilots** (data spec). Until that has a remote, CI cannot install it; the
 workflow is in place but will fail until both repos exist on sear-labs.
 
 **eemeter 4.1.1 workarounds** (all in pyproject.toml): pandas<3, numpy<2.4, pytz undeclared. The daily

@@ -1,6 +1,6 @@
-"""Command line: ``python -m retrofit_mv run ROSTER READINGS [--method caltrack|degree_day] [--out report.md]``.
+"""Command line: ``python -m bldg_energy_savings_verify run ROSTER READINGS [--method caltrack|degree_day] [--out report.md]``.
 
-Reads a pilot roster and RAID-ledger readings (see retrofit-evaldesign's data spec), computes
+Reads a pilot roster and RAID-ledger readings (see bldg-energy-upgrade-pilots's data spec), computes
 weather-normalized savings for every home, compares treated and comparison homes, and writes a
 measurement and verification report.
 """
@@ -17,7 +17,7 @@ from .savings import home_savings
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="retrofit_mv", description=__doc__,
+    p = argparse.ArgumentParser(prog="bldg_energy_savings_verify", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run")

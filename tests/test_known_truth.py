@@ -8,8 +8,8 @@ group gets it right.
 import numpy as np
 import pytest
 
-from retrofit_mv import home_savings, program_savings
-from retrofit_mv.synth import dallas_weather, simulate_fleet, simulate_home
+from bldg_energy_savings_verify import home_savings, program_savings
+from bldg_energy_savings_verify.synth import dallas_weather, simulate_fleet, simulate_home
 
 START, END = "2024-09-01", "2024-09-30"
 

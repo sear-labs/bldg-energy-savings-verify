@@ -1,7 +1,12 @@
-# retrofit-mv
+# bldg-energy-savings-verify
+
+**Measured, weather-normalized savings against comparison sites.**
 
 Measure what a home energy retrofit actually saved: weather-normalized savings per home, with a
 comparison group when there is one, and an honest statement of the uncertainty.
+
+It works for any building with its own meter (homes, fire stations, clinics, schools); the
+examples use homes because the first pilot was residential.
 
 It follows IPMVP Option C (whole-home meter) and reports the fit statistics and fractional savings
 uncertainty of ASHRAE Guideline 14. The baseline model is OpenEEmeter's daily CalTRACK model, with a
@@ -25,8 +30,8 @@ See `examples/example_report.md`, written by `examples/make_example.py`.
 pip install -e ".[dev]"
 ```
 
-Python 3.10–3.13. Depends on `retrofit-evaldesign` (the pilot design kit, for the data spec). Until it
-is published, install it from a local clone first: `pip install -e ../retrofit-evaldesign`.
+Python 3.10–3.13. Depends on `bldg-energy-upgrade-pilots` (the pilot design kit, for the data spec). Until it
+is published, install it from a local clone first: `pip install -e ../bldg-energy-upgrade-pilots`.
 
 OpenEEmeter 4.1.1 is pinned with three workarounds, each recorded in `pyproject.toml`: it needs
 `pandas<3` and `numpy<2.4`, and it imports `pytz` without declaring it.
@@ -34,12 +39,12 @@ OpenEEmeter 4.1.1 is pinned with three workarounds, each recorded in `pyproject.
 ## Use
 
 ```bash
-python -m retrofit_mv run roster.csv readings.csv --program "Example pilot" --price 0.22 --out report.md
-python -m retrofit_mv run roster.csv readings.csv --method degree_day      # the transparent cross-check
+python -m bldg_energy_savings_verify run roster.csv readings.csv --program "Example pilot" --price 0.22 --out report.md
+python -m bldg_energy_savings_verify run roster.csv readings.csv --method degree_day      # the transparent cross-check
 ```
 
 - **roster.csv:** one row per home (pseudonymous id, treatment or comparison, install dates, weather
-  station, ...). The columns are defined and checked by `retrofit-evaldesign`.
+  station, ...). The columns are defined and checked by `bldg-energy-upgrade-pilots`.
 - **readings.csv:** meter and weather readings in the SEAR Lab RAID ledger format (one value per row,
   each labelled measured, estimated or simulated).
 - **Output:** a Markdown report. Nothing else is written.
@@ -47,7 +52,7 @@ python -m retrofit_mv run roster.csv readings.csv --method degree_day      # the
 From Python:
 
 ```python
-from retrofit_mv import home_savings, program_savings, render_report
+from bldg_energy_savings_verify import home_savings, program_savings, render_report
 
 r = home_savings(daily_df, "2024-08-01", "2024-08-15", home_id="H01")   # columns: observed (kWh), temperature (F)
 r.savings_pct, r.winter_savings_pct, r.summer_savings_pct, r.cvrmse, r.fsu
@@ -63,13 +68,13 @@ Across homes: median, range and mean with a confidence interval; the comparison-
 savings; excluded homes and why; and a flag when the pilot is too small or too noisy to tell the
 saving from zero.
 
-Thresholds (CV(RMSE), NMBE, FSU, seasons) live in `src/retrofit_mv/data/defaults.json`. They are
+Thresholds (CV(RMSE), NMBE, FSU, seasons) live in `src/bldg_energy_savings_verify/data/defaults.json`. They are
 program choices; the report prints the ones it used.
 
 ## Data
 
 **No household data is in this repository.** Tests and examples use simulated homes
-(`retrofit_mv.synth`). Real pilot data stays with the program and the evaluator under the study's
+(`bldg_energy_savings_verify.synth`). Real pilot data stays with the program and the evaluator under the study's
 data agreement and IRB protocol.
 
 ## Tests
