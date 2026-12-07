@@ -9,17 +9,25 @@ from __future__ import annotations
 
 from math import hypot, isfinite
 
+from .quality import weakest
 from .savings import HomeResult, load_defaults
 
 KWH_PER_THERM = 29.3071                  # exact: 100,000 Btu / 3,412.14 Btu per kWh
-FUEL_METRICS = {"electricity": ("energy_kwh",), "gas": ("gas_ccf", "gas_therm")}
-METRIC_UNIT = {"energy_kwh": "kWh", "gas_ccf": "ccf", "gas_therm": "therm"}
+FUEL_METRICS = {
+    "electricity": ("energy_kwh",),
+    "gas": ("gas_ccf", "gas_therm"),
+    # Off by default. Heating fuel delivered to a tank (outside Texas): one row per fill-to-full delivery.
+    "other_heating": ("propane_gal", "heating_oil_gal"),
+}
+METRIC_UNIT = {"energy_kwh": "kWh", "gas_ccf": "ccf", "gas_therm": "therm",
+               "propane_gal": "gal-propane", "heating_oil_gal": "gal-oil"}
+KWH_PER_GAL = {"gal-propane": 91_452 / 3_412.14, "gal-oil": 138_500 / 3_412.14}   # EIA heat contents
 
 
 def kwh_equivalent_factor(unit: str, settings: dict | None = None) -> float:
     """kWh-equivalent per unit. ccf uses ``gas_kwh_per_ccf`` (set it from the bill's heat content when known)."""
     s = load_defaults() | (settings or {})
-    factors = {"kWh": 1.0, "kWh-eq": 1.0, "therm": KWH_PER_THERM, "ccf": float(s["gas_kwh_per_ccf"])}
+    factors = {"kWh": 1.0, "kWh-eq": 1.0, "therm": KWH_PER_THERM, "ccf": float(s["gas_kwh_per_ccf"])} | KWH_PER_GAL
     if unit not in factors:
         raise ValueError(f"no kWh-equivalent factor for unit {unit!r}; known: {sorted(factors)}")
     return factors[unit]
@@ -32,7 +40,8 @@ def total_energy_savings(results: list[HomeResult], settings: dict | None = None
     fractional savings uncertainty combines each fuel's absolute uncertainty in quadrature (the fuels'
     baseline errors are treated as independent). Fit statistics stay per fuel: the total has no single
     baseline, so ``cvrmse``, ``nmbe`` and ``rho`` are NaN and ``passes_fit`` requires every fuel to pass.
-    A home with one fuel (all-electric) returns that fuel, converted.
+    A home with one fuel (all-electric) returns that fuel, converted. Data quality is the weakest of the
+    fuels'; the estimated and simulated shares are the largest of the fuels' (conservative).
     """
     if not results:
         raise ValueError("no results to combine")
@@ -66,4 +75,7 @@ def total_energy_savings(results: list[HomeResult], settings: dict | None = None
                       savings_kwh=sav, savings_pct=100 * sav / pred if pred else float("nan"),
                       winter_savings_pct=wpct, summer_savings_pct=spct, fsu=fsu,
                       passes_fit=all(r.passes_fit for r in results), passes_fsu=fsu <= s["fsu_max"], flags=flags,
-                      unit="kWh-eq", season_totals={"winter": wtot, "summer": stot})
+                      unit="kWh-eq", season_totals={"winter": wtot, "summer": stot},
+                      quality=weakest(r.quality for r in results),
+                      estimated_share=max(r.estimated_share for r in results),
+                      simulated_share=max(r.simulated_share for r in results))

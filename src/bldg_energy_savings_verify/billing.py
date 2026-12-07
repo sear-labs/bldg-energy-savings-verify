@@ -24,6 +24,7 @@ import numpy as np
 import pandas as pd
 
 from .metrics import cvrmse, fractional_savings_uncertainty, lag1_autocorrelation, nmbe
+from .quality import QUALITY_COLS, data_quality
 from .savings import HomeResult, load_defaults
 
 COLUMNS = ("start", "end", "use")
@@ -35,11 +36,11 @@ def _norm(bills: pd.DataFrame) -> pd.DataFrame:
     missing = [c for c in COLUMNS if c not in bills]
     if missing:
         raise ValueError(f"billing table needs columns {COLUMNS}; missing {missing}")
-    b = bills.loc[:, list(COLUMNS)].copy()
+    b = bills.loc[:, list(COLUMNS) + [c for c in QUALITY_COLS if c in bills]].copy()
     b["start"] = pd.to_datetime(b["start"]).dt.normalize()
     b["end"] = pd.to_datetime(b["end"]).dt.normalize()
     b["use"] = b["use"].astype(float)
-    b = b.dropna().sort_values("start").reset_index(drop=True)
+    b = b.dropna(subset=list(COLUMNS)).sort_values("start").reset_index(drop=True)
     if (b["end"] <= b["start"]).any():
         raise ValueError("every billing period must end after it starts (end is the next read date, exclusive)")
     b["days"] = (b["end"] - b["start"]).dt.days
@@ -73,18 +74,26 @@ def period_mean_temperature(temperature: pd.Series, starts, ends) -> np.ndarray:
 
 
 def bills_from_daily(daily, *, min_coverage: float = 1.0) -> pd.DataFrame:
-    """Aggregate daily meter data (a DataFrame with ``observed`` or a Series) to complete calendar months."""
-    s = daily["observed"] if isinstance(daily, pd.DataFrame) else daily
-    s = s.astype(float)
-    s.index = pd.DatetimeIndex(s.index).normalize()
+    """Aggregate daily meter data to complete calendar months.
+
+    ``daily`` is a DataFrame with ``observed`` (and optionally the ``estimated`` / ``simulated`` quality
+    columns, which are summed alongside) or a Series of daily use.
+    """
+    df = daily.copy() if isinstance(daily, pd.DataFrame) else daily.rename("observed").to_frame()
+    qcols = [c for c in QUALITY_COLS if c in df]
+    df = df[["observed"] + qcols].astype(float)
+    df.index = pd.DatetimeIndex(df.index).normalize()
     rows = []
-    for m, g in s.groupby(s.index.to_period("M")):
+    for m, g in df.groupby(df.index.to_period("M")):
         start = m.to_timestamp()
         end = (m + 1).to_timestamp()
         days = (end - start).days
-        if g.notna().sum() >= min_coverage * days and g.index.min() == start and g.index.max() == end - pd.Timedelta(days=1):
-            rows.append({"start": start, "end": end, "use": float(g.sum()) * days / g.notna().sum()})
-    out = _norm(pd.DataFrame(rows, columns=list(COLUMNS)))
+        n = g["observed"].notna().sum()
+        if n >= min_coverage * days and g.index.min() == start and g.index.max() == end - pd.Timedelta(days=1):
+            row = {"start": start, "end": end, "use": float(g["observed"].sum()) * days / n}
+            row |= {c: float(g[c].sum()) * days / n for c in qcols}
+            rows.append(row)
+    out = _norm(pd.DataFrame(rows, columns=list(COLUMNS) + qcols))
     if isinstance(daily, (pd.DataFrame, pd.Series)) and "unit" in daily.attrs:
         out.attrs["unit"] = daily.attrs["unit"]
     return out
@@ -198,6 +207,7 @@ def bill_savings(bills: pd.DataFrame, temperature: pd.Series, install_start, ins
     if len(base) < s["min_baseline_periods"] or len(rep) < 1:
         raise ValueError(f"{home_id}: too few billing periods to fit (baseline {len(base)}, reporting {len(rep)}; "
                          f"need at least {s['min_baseline_periods']} baseline billing periods)")
+    quality, est_share, sim_share = data_quality([base, rep], "use", s["estimated_share_max"])
     flags = []
     if base["days"].sum() < s["min_baseline_days"]:
         flags.append(f"baseline has {int(base['days'].sum())} days (< {s['min_baseline_days']})")
@@ -236,4 +246,5 @@ def bill_savings(bills: pd.DataFrame, temperature: pd.Series, install_start, ins
                       winter_savings_pct=spct(w), summer_savings_pct=spct(su), fsu=fsu,
                       passes_fit=passes_fit, passes_fsu=fsu <= s["fsu_max"], flags=flags, unit=unit,
                       season_totals={"winter": [float(pred[w].sum()), float(obs[w].sum())],
-                                     "summer": [float(pred[su].sum()), float(obs[su].sum())]})
+                                     "summer": [float(pred[su].sum()), float(obs[su].sum())]},
+                      quality=quality, estimated_share=est_share, simulated_share=sim_share)

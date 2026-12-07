@@ -2,6 +2,22 @@
 
 Versions follow SemVer; the public API is what `bldg_energy_savings_verify/__init__.py` exports and the command line.
 
+## 0.4.0 - 2026-12-07
+
+Added
+- Data quality: readings' measured / estimated / simulated labels are carried to every result
+  (`HomeResult.quality`, `estimated_share`, `simulated_share`; `ProgramResult.quality`). A home is labelled
+  estimated or simulated when more than `estimated_share_max` (5%) of its use came from such readings;
+  unlabelled data says so. Daily frames and billing tables carry optional `estimated` / `simulated` columns.
+  `data_quality` is exported.
+- Tank heating fuels, off by default (`--fuel other_heating`): `propane_gal` and `heating_oil_gal` fill-to-full
+  deliveries, in gal-propane / gal-oil (26.80 / 40.59 kWh-eq per gallon); included in `--fuel total`.
+
+Changed
+- The report no longer states that all savings are measured: it prints the program's quality label, a Data
+  column per home, and flags homes resting on estimated, simulated or unlabelled readings.
+- `synth.simulate_home` labels its output simulated.
+
 ## 0.3.0 - 2026-12-07
 
 Added

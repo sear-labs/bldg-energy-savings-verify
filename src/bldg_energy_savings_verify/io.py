@@ -6,6 +6,8 @@ bldg-energy-upgrade-pilots ``dataspec``). One fuel is read at a time:
 * ``fuel="electricity"``: rows with ``metric == "energy_kwh"`` (kWh).
 * ``fuel="gas"``: rows with ``metric == "gas_ccf"`` (ccf) or ``"gas_therm"`` (therm); one unit per
   home, or the loader refuses.
+* ``fuel="other_heating"`` (off by default; outside Texas): ``propane_gal`` or ``heating_oil_gal`` rows,
+  one per fill-to-full delivery, read as bills (``source_type == "bill"``).
 
 For the chosen fuel, rows whose ``source_type`` is ``bill`` are bills; all others are meter reads.
 
@@ -17,7 +19,8 @@ For the chosen fuel, rows whose ``source_type`` is ``bill`` are bills; all other
 * Weather rows: ``metric == "outdoor_temp_f"``, ``source_id`` = the station named in the roster's
   ``weather_station``. Averaged to local days.
 
-Every returned frame carries its unit in ``attrs["unit"]``.
+Every returned frame carries its unit in ``attrs["unit"]`` and the ``estimated`` / ``simulated``
+quality columns (energy from readings labelled so; see ``quality.py``).
 """
 from __future__ import annotations
 
@@ -52,8 +55,11 @@ def _read(roster_csv, readings_csv, tz: str, check: bool, fuel: str):
     if mixed:
         raise ValueError(f"homes {mixed} report gas as both gas_ccf and gas_therm; convert to one unit first")
     unit = {h: METRIC_UNIT[m[0]] for h, m in units.items()}
+    e = e.assign(estimated=e["value"].where(e["quality"] == "estimated", 0.0),
+                 simulated=e["value"].where(e["quality"] == "simulated", 0.0))
     is_bill = e.source_type.fillna("").str.lower() == "bill"
-    reads = e[~is_bill].groupby(["source_id", "local_day"])["value"].sum(min_count=1)
+    g = e[~is_bill].groupby(["source_id", "local_day"])
+    reads = pd.concat([g["value"].sum(min_count=1).rename("observed"), g["estimated"].sum(), g["simulated"].sum()], axis=1)
     return roster, e[is_bill], reads, temps, unit
 
 
@@ -72,7 +78,7 @@ def load_pilot(roster_csv, readings_csv, *, tz: str = LOCAL_TZ, check: bool = Tr
         hid = h["home_id"]
         if hid not in reads.index.get_level_values(0):
             continue
-        d = pd.concat([reads.loc[hid].rename("observed"), _station(temps, h["weather_station"])], axis=1).sort_index()
+        d = pd.concat([reads.loc[hid], _station(temps, h["weather_station"])], axis=1).sort_index()
         d.attrs["unit"] = unit[hid]
         daily[hid] = d
     return roster, daily
@@ -84,9 +90,10 @@ def _bill_table(rows: pd.DataFrame) -> pd.DataFrame:
         m = _START.search(b["notes"] if isinstance(b["notes"], str) else "")
         start = pd.Timestamp(m.group(1)) if m else prev
         if start is not None and pd.notna(b["value"]):
-            out.append({"start": start, "end": b["local_day"], "use": float(b["value"])})
+            out.append({"start": start, "end": b["local_day"], "use": float(b["value"]),
+                        "estimated": float(b["estimated"]), "simulated": float(b["simulated"])})
         prev = b["local_day"]
-    return pd.DataFrame(out, columns=["start", "end", "use"])
+    return pd.DataFrame(out, columns=["start", "end", "use", "estimated", "simulated"])
 
 
 def load_pilot_bills(roster_csv, readings_csv, *, tz: str = LOCAL_TZ, check: bool = True,

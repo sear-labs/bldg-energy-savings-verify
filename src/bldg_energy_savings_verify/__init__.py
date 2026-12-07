@@ -4,10 +4,11 @@ from .fuels import kwh_equivalent_factor, total_energy_savings
 from .billing import BillingBaseline, bill_savings, bills_from_daily, combine_bills, fit_billing_baseline
 from .metrics import cvrmse, effective_n, fractional_savings_uncertainty, lag1_autocorrelation, nmbe
 from .program import ProgramResult, program_savings
+from .quality import data_quality
 from .report import render_report
 from .savings import HomeResult, home_savings, load_defaults
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 __all__ = [
     "METHODS",
     "Baseline",
@@ -19,6 +20,7 @@ __all__ = [
     "bills_from_daily",
     "combine_bills",
     "cvrmse",
+    "data_quality",
     "effective_n",
     "fit_baseline",
     "fit_billing_baseline",

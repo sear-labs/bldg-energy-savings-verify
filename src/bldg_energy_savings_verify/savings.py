@@ -9,6 +9,7 @@ import pandas as pd
 
 from .baseline import fit_baseline
 from .metrics import cvrmse, fractional_savings_uncertainty, lag1_autocorrelation, nmbe
+from .quality import data_quality
 
 
 def load_defaults() -> dict:
@@ -41,6 +42,9 @@ class HomeResult:
     flags: list = field(default_factory=list)
     unit: str = "kWh"
     season_totals: dict = field(default_factory=dict)   # {"winter": [predicted, observed], "summer": [...]}
+    quality: str = "unlabelled"                          # measured, estimated, simulated or unlabelled (see quality.py)
+    estimated_share: float = float("nan")                # share of baseline + reporting use from estimated readings
+    simulated_share: float = float("nan")
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -82,6 +86,7 @@ def home_savings(daily: pd.DataFrame, install_start, install_end, *, home_id: st
         flags.append(f"reporting period has {len(rep)} days (< {s['min_reporting_days']})")
     if len(base) < 30 or len(rep) < 30:
         raise ValueError(f"{home_id}: too little data to fit (baseline {len(base)} days, reporting {len(rep)} days)")
+    quality, est_share, sim_share = data_quality([base, rep], "observed", s["estimated_share_max"])
 
     model = fit_baseline(base, method=method, is_electricity=fuel == "electricity",
                          **({"balance_points": s["balance_points_f"]} if method == "degree_day" else {}))
@@ -108,4 +113,5 @@ def home_savings(daily: pd.DataFrame, install_start, install_end, *, home_id: st
                       summer_savings_pct=_pct(pred[su], obs[su]) if su.any() else float("nan"),
                       fsu=fsu, passes_fit=passes_fit, passes_fsu=fsu <= s["fsu_max"], flags=flags, unit=unit,
                       season_totals={"winter": [float(pred[w].sum()), float(obs[w].sum())],
-                                     "summer": [float(pred[su].sum()), float(obs[su].sum())]})
+                                     "summer": [float(pred[su].sum()), float(obs[su].sum())]},
+                      quality=quality, estimated_share=est_share, simulated_share=sim_share)

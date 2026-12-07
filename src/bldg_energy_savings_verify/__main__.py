@@ -54,8 +54,10 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--program", default="Pilot")
     r.add_argument("--method", choices=ALL_METHODS, default="caltrack",
                    help="billing: monthly bills (and meter data aggregated to months) instead of daily data")
-    r.add_argument("--fuel", choices=("electricity", "gas", "total"), default="electricity")
-    r.add_argument("--gas-method", choices=ALL_METHODS, default="billing", help="method for gas with --fuel total")
+    r.add_argument("--fuel", choices=("electricity", "gas", "total", "other_heating"), default="electricity",
+                   help="other_heating: propane or heating oil delivered to a tank (off by default; outside Texas)")
+    r.add_argument("--gas-method", choices=ALL_METHODS, default="billing",
+                   help="method for gas (and tank fuels) with --fuel total")
     r.add_argument("--gas-kwh-per-ccf", type=float, help="heat content for total energy (default in defaults.json)")
     r.add_argument("--exclude", nargs="*", default=[], help="home ids to leave out (reported)")
     r.add_argument("--price", type=float, help="$ per unit of the fuel measured ($/kWh, $/ccf); not used with --fuel total")
@@ -65,9 +67,10 @@ def main(argv: list[str] | None = None) -> int:
     settings = {"gas_kwh_per_ccf": a.gas_kwh_per_ccf} if a.gas_kwh_per_ccf else {}
     if a.fuel == "total":
         roster, elec = _run_fuel(a, "electricity", a.method, settings, warn=True)
-        _, gas = _run_fuel(a, "gas", a.gas_method, settings, warn=False)   # homes without gas are all-electric
-        homes = [total_energy_savings([r for r in (elec.get(h), gas.get(h)) if r is not None], settings)
-                 for h in roster["home_id"] if h in elec or h in gas]
+        others = [_run_fuel(a, f, a.gas_method, settings, warn=False)[1] for f in ("gas", "other_heating")]
+        fuels = [elec, *others]                                            # a home without gas is all-electric
+        homes = [total_energy_savings([f[h] for f in fuels if h in f], settings)
+                 for h in roster["home_id"] if any(h in f for f in fuels)]
     else:
         _, res_by_home = _run_fuel(a, a.fuel, a.method, settings, warn=True)
         homes = list(res_by_home.values())

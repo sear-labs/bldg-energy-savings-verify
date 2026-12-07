@@ -27,7 +27,7 @@ def dallas_weather(start="2023-01-01", end="2025-12-31", seed=0) -> pd.Series:
 def simulate_home(temperature: pd.Series, install_start, install_end, *, saving=0.12, base_kwh=14.0,
                   cooling_slope=0.9, heating_slope=0.7, tc=70.0, th=55.0, noise_cv=0.10, rho=0.5,
                   nre_date=None, nre_shift=0.0, seed=0) -> pd.DataFrame:
-    """Daily ``observed`` kWh and ``temperature`` for one home.
+    """Daily ``observed`` kWh and ``temperature`` for one home, labelled simulated (``simulated`` column).
 
     ``saving`` is the true fractional reduction after ``install_end`` (0 for a comparison home).
     ``nre_shift`` is a fractional change in use from ``nre_date`` on, applied regardless of treatment.
@@ -48,6 +48,8 @@ def simulate_home(temperature: pd.Series, install_start, install_end, *, saving=
     df = pd.DataFrame({"observed": obs, "temperature": t}, index=idx)
     during = (idx >= pd.Timestamp(install_start)) & (idx <= pd.Timestamp(install_end))
     df.loc[during, "observed"] = np.nan
+    df["estimated"] = 0.0
+    df["simulated"] = df["observed"]          # every value here comes from a model: label it so
     return df
 
 

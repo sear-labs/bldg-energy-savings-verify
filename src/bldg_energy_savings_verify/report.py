@@ -11,6 +11,21 @@ def _f(x, fmt="{:.1f}"):
     return "n/a" if x is None or (isinstance(x, float) and not math.isfinite(x)) else fmt.format(x)
 
 
+def _data(h: HomeResult) -> str:
+    if h.quality == "unlabelled":
+        return "unlabelled"
+    nm = h.estimated_share + h.simulated_share
+    return h.quality + (f" ({nm:.0%} not measured)" if nm > 0 else "")
+
+
+def _quality_note(res: ProgramResult, s: dict) -> str:
+    if res.quality == "measured":
+        return (f"Savings are measured: metered and weather-normalized, with no home over "
+                f"{s['estimated_share_max']:.0%} of its use from estimated readings.")
+    return (f"Data quality: {res.quality} (the weakest home's label; see the Data column). Savings resting on "
+            "estimated, simulated or unlabelled readings are not measured savings.")
+
+
 def _describe(method: str, s: dict) -> tuple[str, float]:
     if method == "billing":
         return ("billing-period baseline (utility bills, plus meter data aggregated to calendar months where no bill "
@@ -63,11 +78,11 @@ def render_report(program: str, homes: list[HomeResult], res: ProgramResult, *, 
         lines += [f"**Excluded:** {', '.join(res.excluded)}.", ""]
     if res.flags:
         lines += ["## Flags", ""] + [f"- {f}" for f in res.flags] + [""]
-    lines += ["## Per home", "", "| Home | Arm | Saving | Winter | Summer | CV(RMSE) | NMBE | FSU | Fit | Notes |",
-              "|---|---|---:|---:|---:|---:|---:|---:|---|---|"]
+    lines += ["## Per home", "", "| Home | Arm | Saving | Winter | Summer | CV(RMSE) | NMBE | FSU | Fit | Data | Notes |",
+              "|---|---|---:|---:|---:|---:|---:|---:|---|---|---|"]
     for h in homes:
         lines.append(f"| {h.home_id} | {h.arm} | {_f(h.savings_pct)}% | {_f(h.winter_savings_pct)}% | {_f(h.summer_savings_pct)}% "
                      f"| {_f(h.cvrmse * 100, '{:.1f}')}% | {_f(h.nmbe * 100, '{:.2f}')}% | {_f(h.fsu * 100 if math.isfinite(h.fsu) else None, '{:.0f}')}% "
-                     f"| {'pass' if h.passes_fit and h.passes_fsu else 'check'} | {'; '.join(h.flags)} |")
-    lines += ["", "*All savings are labelled measured (metered, weather-normalized). Household data is not published.*", ""]
+                     f"| {'pass' if h.passes_fit and h.passes_fsu else 'check'} | {_data(h)} | {'; '.join(h.flags)} |")
+    lines += ["", f"*{_quality_note(res, s)} Household data is not published.*", ""]
     return "\n".join(lines)

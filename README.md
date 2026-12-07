@@ -100,10 +100,26 @@ python -m bldg_energy_savings_verify run roster.csv readings.csv --method caltra
   quadrature. Fit statistics stay per fuel, so the total's own CV(RMSE) is blank. A site with no gas is
   counted on electricity alone.
 - `--price` is per unit of the fuel measured ($/kWh or $/ccf) and is not applied to total energy.
+- **Heating fuel delivered to a tank** (off by default, for users outside Texas): `--fuel other_heating`
+  reads `propane_gal` or `heating_oil_gal`, one row per fill-to-full delivery, as bills.
+
+Propane cylinders and vehicle fuel are household energy, not building energy: building upgrades do not
+change them, so they belong in household energy and cost tools, not here.
+
+### Estimated and simulated readings
+
+Every reading in the ledger is labelled measured, estimated (a utility's estimated read, a filled gap) or
+simulated. The engine accepts all three and carries the labels to the result: each home's savings are
+labelled **measured** unless more than 5% of its baseline and reporting use came from estimated readings
+(**estimated**) or simulated ones (**simulated**), and the share is always reported (`estimated_share_max`
+in `defaults.json`). Data with no labels is **unlabelled**. A program is labelled by its weakest home, and the
+report never calls savings measured that rest on estimates. Daily frames and billing tables carry the labels
+as optional `estimated` and `simulated` columns (energy from readings labelled so). Simulated homes from
+`synth` are labelled simulated.
 
 ## What it reports
 
-Per home (from daily data or monthly bills; electricity, gas or total energy): savings in the fuel's unit and percent, winter and summer separately (savings and comfort rebound move
+Per home (from daily data or monthly bills; electricity, gas or total energy): savings in the fuel's unit and percent, winter and summer separately, the data-quality label (savings and comfort rebound move
 in opposite directions), CV(RMSE), NMBE, fractional savings uncertainty with an autocorrelation
 correction, and flags (short data, a poor fit, an OpenEEmeter disqualification).
 

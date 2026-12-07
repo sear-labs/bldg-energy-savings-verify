@@ -32,7 +32,7 @@ workflow is in place but will fail until both repos exist on sear-labs.
 model is exported at `eemeter.eemeter`, not the top-level `eemeter`. Its daily CV(RMSE) disqualification
 threshold defaults to 1.0; this package applies its own thresholds from `data/defaults.json`.
 
-**Known limits (v0.3):** total energy adds fuels measured separately (no joint model) and
+**Known limits (v0.4):** the 5% estimated-share threshold is a program choice, not a standard; total energy adds fuels measured separately (no joint model) and
 treats their baseline errors as independent; the billing method needs at least 6 baseline billing periods and judges them
 against Guideline 14's monthly bar; the daily methods do not yet flag extrapolation beyond the baseline's
 temperature range (the billing method does); the FSU coefficient 1.26 is Guideline 14's monthly
